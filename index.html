@@ -284,17 +284,17 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:0}
 {
 const $ = (id) => document.getElementById(id);
 const CONSUME = [
-  ['TYPE', '성향', ['성인', '미성년자', '극오픈', '오픈', '온리', '극온리', '이입', '반이입', '비이입']],
+  ['TYPE', '성향', ['성인', '미성년자', 'CBC 극오픈', 'CBC 오픈', 'CBC 온리', 'CBC 극온리', '이입', '반이입', '비이입']],
   ['PAIR', '페어', ['드림', 'HL', 'BL', 'GL', 'NCP', 'CP', '올캐러']],
   ['MAKE', '만드는 것', ['그림', '글', '디자인', '영상']],
   ['ACTIVITY', '활동', ['1차 창작', '2차 창작', '소비', '구독 위주']]
 ];
 // options that can't be picked together
-const EXCL = [['성인', '미성년자'], ['극오픈', '오픈', '온리', '극온리'], ['이입', '반이입', '비이입']];
+const EXCL = [['성인', '미성년자'], ['CBC 극오픈', 'CBC 오픈', 'CBC 온리', 'CBC 극온리'], ['이입', '반이입', '비이입']];
 const DEF = {
   name: '닉네임', handle: '@id', intro: '한 줄 소개를 적어 주세요', no: '000', date: '2026. 12',
   preset: 'blue',
-  consume: { TYPE: ['성인', '오픈'], PAIR: ['드림', 'HL'], MAKE: ['그림'], ACTIVITY: ['2차 창작', '소비'] },
+  consume: { TYPE: ['성인', 'CBC 오픈'], PAIR: ['드림', 'HL'], MAKE: ['그림'], ACTIVITY: ['2차 창작', '소비'] },
   consumeExtra: { TYPE: '', PAIR: '', MAKE: '', ACTIVITY: '' },
   ng: '지뢰 항목 하나\n> 짧은 설명을 이렇게 붙일 수 있어요\n지뢰 항목 둘\n지뢰 항목 셋',
   noti: '주력 장르나 활동을 적어요\n**굵게** 쓰고 싶은 말은 별 두 개로\n!강조할 줄은 맨 앞에 느낌표\n자유롭게 한 줄씩',

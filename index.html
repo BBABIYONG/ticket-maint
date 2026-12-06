@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>티켓 메인트 편집기</title>
-<meta name="description" content="티켓 모양 트위터 메인트(1500×500 배너)를 직접 꾸며 PNG로 저장하는 편집기">
 <meta property="og:title" content="티켓 메인트 편집기">
-<meta property="og:description" content="티켓 모양 트위터 메인트(1500×500 배너)를 직접 꾸며 PNG로 저장하는 편집기">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#2638E8">
@@ -228,7 +226,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:0}
 </header>
 
 <div class="app"><div class="side">
-<details class="guide"><summary>사용 방법</summary>
+<details class="guide" open><summary>사용 방법</summary>
 <ol>
 <li>A에 닉네임, 아이디, 한 줄 소개를 적어요.</li>
 <li>B에서 프리셋을 고른 뒤, 바꾸고 싶은 파츠만 색을 바꿔요.</li>
@@ -934,8 +932,10 @@ renderStk();
 renderPresets();
 renderParts();
 // panels fold open/closed from their headings
-const FOLD = 'ticket-maint-fold';
-let shut = {}; try { shut = JSON.parse(localStorage.getItem(FOLD)) || {}; } catch (e) {}
+const FOLD = 'ticket-maint-fold2';
+// first visit: every panel starts folded, only the guide is open
+let shut = null; try { shut = JSON.parse(localStorage.getItem(FOLD)); } catch (e) {}
+if (!shut) { shut = {}; document.querySelectorAll('#f fieldset').forEach((x, i) => { shut[i] = true; }); }
 document.querySelectorAll('#f fieldset').forEach((fs, i) => {
   fs.style.setProperty('--i', i + 1);
   const lg = fs.querySelector('legend'), body = document.createElement('div');

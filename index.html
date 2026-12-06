@@ -102,6 +102,7 @@ button{font:inherit;color:var(--ink);background:none;border:0;padding:0;cursor:p
 .si input[type=range]{width:100%;accent-color:var(--acc);min-height:24px;margin:0}
 .si .ops{display:flex;gap:0 12px;flex-wrap:wrap}
 .si .ops{flex-wrap:nowrap;gap:0 2px}
+.si .ops button:disabled{opacity:.25;cursor:default}
 .si .ops button{font:600 15px/1 var(--mono);min-height:32px;min-width:26px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 @media (hover:hover) and (pointer:fine){.si .ops button:hover{color:var(--acc)}.si .ops .del:hover{color:var(--warn)}}
 .si .ops .del{color:var(--warn)}
@@ -271,7 +272,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:0}
 <fieldset id="stk"><legend><span class="n">G</span>스티커</legend>
 <label class="tb stkadd" for="stkFile">+ PNG 스티커 추가</label><input type="file" id="stkFile" accept="image/png,image/webp,image/gif" multiple hidden>
 <ol class="stklist" id="stkList"></ol>
-<p class="hint">투명 배경 PNG를 올려 꾸며요. 미리보기에서 스티커를 끌어서 옮겨요. ↑↓는 겹치는 순서, ×는 삭제예요.</p>
+<p class="hint">투명 배경 PNG를 올려 꾸며요. 미리보기에서 스티커를 끌어서 옮겨요. 목록 위쪽일수록 앞에 보여요. ↑↓로 순서를 바꾸고, ×로 지워요.</p>
 </fieldset>
 </form>
 
@@ -830,11 +831,13 @@ function hitStk(x, y) {
 }
 function renderStk() {
   cv.classList.toggle('has-stk', S.stickers.length > 0);
-  $('stkList').innerHTML = S.stickers.map((st, i) => `<li class="si${i === selStk ? ' on' : ''}" data-si="${i}">
-    <span class="idx">${String(i + 1).padStart(2, '0')}</span><img class="th" src="${st.src}" alt="스티커 ${i + 1}" data-pick="${i}">
+  // list shows the frontmost sticker at the top: ↑ moves a sticker up the list = in front of the one above it
+  const n = S.stickers.length;
+  $('stkList').innerHTML = S.stickers.map((st, i) => [st, i]).reverse().map(([st, i], pos) => `<li class="si${i === selStk ? ' on' : ''}" data-si="${i}">
+    <span class="idx">${String(pos + 1).padStart(2, '0')}</span><img class="th" src="${st.src}" alt="스티커 ${pos + 1}" data-pick="${i}">
     <div class="ctl"><label for="sw${i}">크기</label><input type="range" id="sw${i}" min="20" max="1500" step="5" value="${Math.round(st.w)}" data-sw="${i}">
     <label for="sr${i}">회전</label><input type="range" id="sr${i}" min="-180" max="180" step="1" value="${Math.round(st.r)}" data-sr="${i}"></div>
-    <div class="ops"><button type="button" class="tb" data-up="${i}" aria-label="${i + 1}번 앞으로" title="앞으로">↑</button><button type="button" class="tb" data-down="${i}" aria-label="${i + 1}번 뒤로" title="뒤로">↓</button><button type="button" class="tb del" data-rm="${i}" aria-label="${i + 1}번 삭제" title="삭제">×</button></div></li>`).join('');
+    <div class="ops"><button type="button" class="tb" data-up="${i}" aria-label="${pos + 1}번 위로(앞으로)" title="위로 (앞으로)"${pos === 0 ? ' disabled' : ''}>↑</button><button type="button" class="tb" data-down="${i}" aria-label="${pos + 1}번 아래로(뒤로)" title="아래로 (뒤로)"${pos === n - 1 ? ' disabled' : ''}>↓</button><button type="button" class="tb del" data-rm="${i}" aria-label="${pos + 1}번 삭제" title="삭제">×</button></div></li>`).join('');
 }
 function selectStk(i) { selStk = i; for (const li of document.querySelectorAll('.si')) li.classList.toggle('on', +li.dataset.si === i); draw(); }
 $('stkFile').addEventListener('change', async (e) => {

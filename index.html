@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>티켓 메인트 편집기</title>
+<meta name="description" content="티켓 모양 트위터 메인트(1500×500 배너)를 직접 꾸며 PNG로 저장하는 편집기">
+<meta property="og:title" content="티켓 메인트 편집기">
+<meta property="og:description" content="티켓 모양 트위터 메인트(1500×500 배너)를 직접 꾸며 PNG로 저장하는 편집기">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#2638E8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><path fill='%232638E8' d='M6 14h52a4 4 0 0 1 4 4v8a6 6 0 0 0 0 12v8a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-8a6 6 0 0 0 0-12v-8a4 4 0 0 1 4-4z'/><path fill='%23fff' d='M30 20l2.6 9.4L42 32l-9.4 2.6L30 44l-2.6-9.4L18 32l9.4-2.6z'/><path stroke='%23DFE2FC' stroke-width='2' stroke-dasharray='2 3' d='M48 17v30'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@700&display=swap">
+<style>
+/* 컨셉: 메인트 티켓과 같은 파란 한 톤 지면. 하프톤 점, 모서리 +, 반짝임 별, 외곽선 MAIN 글자,
+   고정폭 마이크로 텍스트로 꾸미고, 입력은 괘선·□/■·밑줄 글자 버튼으로 만든다. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#EEF0FD,#0B0E2B);--paper:light-dark(#F9FAFF,#121640);--ink:light-dark(#10154B,#E6E8FE);
+  --mute:light-dark(#3A428F,#A9B0F5);--line:light-dark(#B4BAF5,#2E3680);--acc:light-dark(#2638E8,#7B87FF);
+  --tint:light-dark(#DFE2FC,#1A2060);--warn:light-dark(#C2311C,#FF7A62);
+  --dot:radial-gradient(circle,var(--line) 1.3px,transparent 1.6px);
+  --mono:'IBM Plex Mono',ui-monospace,monospace;--ease-out:cubic-bezier(0.23,1,0.32,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans KR',system-ui,sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+/* 움직임: 처음 열 때 패널이 차례로 올라오고, 패널을 펼칠 때 살짝 내려앉는 정도만 */
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes settle{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.side > .guide,.form > fieldset{animation:rise 420ms var(--ease-out) both;animation-delay:calc(var(--i,0) * 55ms)}
+.prev{animation:rise 480ms var(--ease-out) both;animation-delay:120ms}
+.fbody:not([hidden]){animation:settle 220ms var(--ease-out)}
+.fbody.noanim{animation:none}
+.guide[open] > :not(summary){animation:settle 220ms var(--ease-out)}
+.opts button,.presets button,.tb,label.pc,.dc{transition:color 120ms ease,transform 140ms var(--ease-out)}
+.opts button:active,.presets button:active,.dc:active{transform:scale(.97)}
+.opts button::before,.presets .sw{transition:color 120ms ease,outline-color 120ms ease}
+input[type=color]{transition:transform 140ms var(--ease-out)}
+@media (hover:hover) and (pointer:fine){input[type=color]:hover{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}.side > .guide,.form > fieldset,.prev{animation:none}.fbody:not([hidden]){animation:settle 1ms linear}}
+
+/* 머리말 */
+.top{position:relative;overflow:hidden;padding:30px max(4vw,16px) 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 32px;align-items:end;border-bottom:2px solid var(--ink);isolation:isolate}
+.top::before{content:'';position:absolute;inset:0 0 0 45%;z-index:-2;background:var(--dot);background-size:8px 8px;-webkit-mask-image:radial-gradient(ellipse at 100% 0,#000 0,transparent 70%);mask-image:radial-gradient(ellipse at 100% 0,#000 0,transparent 70%)}
+.bigword{position:absolute;z-index:-1;right:max(4vw,16px);top:-.16em;font:400 clamp(90px,13vw,190px)/1 'Anton',sans-serif;letter-spacing:.02em;color:var(--tint);pointer-events:none;user-select:none}
+.cross{position:absolute;width:14px;height:14px;color:var(--ink)}
+.cross::before,.cross::after{content:'';position:absolute;background:currentColor}
+.cross::before{left:0;right:0;top:6.25px;height:1.5px}.cross::after{top:0;bottom:0;left:6.25px;width:1.5px}
+.cross.tl{left:max(calc(4vw - 7px),9px);top:12px}.cross.tr{right:max(calc(4vw - 7px),9px);top:12px}
+.top h1{display:flex;align-items:flex-start;gap:10px}
+.top h1 svg{flex:none;width:26px;height:26px;color:var(--acc);margin-top:-6px}
+.chips{display:inline-flex;gap:3px;vertical-align:middle;margin-left:10px}
+.chips i{width:9px;height:9px;display:block}
+.chips i:nth-child(1){background:#10154B}.chips i:nth-child(2){background:#1B2695}.chips i:nth-child(3){background:#2638E8}.chips i:nth-child(4){background:#9DA5F5}.chips i:nth-child(5){background:#DFE2FC;outline:1px solid #9DA5F5;outline-offset:-1px}
+.top h1{margin:0;font-size:clamp(26px,3.2vw,36px);line-height:1.1;font-weight:900;letter-spacing:-.02em}
+.top .code{display:flex;align-items:center;font:600 12px/1 var(--mono);letter-spacing:.12em;color:var(--mute);margin-bottom:12px}
+.top p{margin:8px 0 0;color:var(--mute);font-size:14px;text-wrap:pretty}
+.acts{display:flex;gap:4px 18px;flex-wrap:wrap;align-items:center;justify-content:end}
+@media (max-width:860px){.top{grid-template-columns:1fr}.acts{justify-content:start}}
+
+/* 글자 버튼 */
+button{font:inherit;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;min-height:44px}
+.tb{font-size:15px;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;text-decoration-color:var(--line)}
+@media (hover:hover) and (pointer:fine){.tb:hover{text-decoration-color:var(--ink)}}
+.stamp{font-weight:800;font-size:15px;padding:0 18px;background:var(--acc);color:var(--paper);border-radius:0;transition:transform 160ms var(--ease-out)}
+.stamp:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+
+/* 두 단 */
+.app{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:0 32px;padding:0 max(4vw,16px);align-items:start}
+.side{padding:8px 0 40px}
+.prev{position:sticky;top:0;padding:24px 0 16px}
+/* PC: 미리보기는 고정, 왼쪽 편집 칸만 스크롤 (스크롤바 숨김) */
+@media (min-width:861px){
+  html,body{height:100%}
+  body{display:flex;flex-direction:column;overflow:hidden}
+  .top{flex:none}
+  .app{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+  .side{height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;padding-right:4px}
+  .side::-webkit-scrollbar{display:none}
+  .prev{position:relative;top:auto;height:100%}
+}
+@media (max-width:860px){.app{grid-template-columns:1fr}.prev{order:-1;z-index:3;background:var(--bg);padding:12px 0 8px;border-bottom:1px solid var(--line)}}
+
+/* 접기 · 스티커 */
+.pbar{display:flex;justify-content:flex-start;margin:0 0 8px}
+.pbar .tb{font-size:14px;font-weight:700;color:var(--acc);text-decoration-color:var(--acc)}
+@media (max-width:860px){.pbar{display:none}}
+@media (min-width:861px){.app.folded{grid-template-columns:minmax(0,1fr)}.app.folded .side{display:none}.app.folded .proof{max-width:none;margin:0 auto}}
+#cv.has-stk{touch-action:none;cursor:grab}
+#cv.dragging{cursor:grabbing}
+.stkadd{font-size:15px;font-weight:700;color:var(--acc);text-decoration-color:var(--acc);cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
+.stklist{list-style:none;margin:6px 0 0;padding:0;border-top:1px solid var(--line)}
+.stklist:empty{display:none}
+.si{display:grid;grid-template-columns:1.4rem 40px minmax(0,1fr) auto;gap:0 8px;align-items:center;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}
+
+
+.si.on{background:var(--tint)}
+.si .idx{font:600 12px/1 var(--mono);color:var(--mute);padding-left:6px}
+.si .th{width:40px;height:40px;object-fit:contain;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/10px 10px;border:1px solid var(--line);cursor:pointer}
+.si .ctl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 6px;align-items:center;font-size:12px;color:var(--mute)}
+.si input[type=range]{min-height:20px!important}
+.si input[type=range]{width:100%;accent-color:var(--acc);min-height:24px;margin:0}
+.si .ops{display:flex;gap:0 12px;flex-wrap:wrap}
+.si .ops{flex-wrap:nowrap;gap:0 2px}
+.si .ops button{font:600 15px/1 var(--mono);min-height:32px;min-width:26px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+@media (hover:hover) and (pointer:fine){.si .ops button:hover{color:var(--acc)}.si .ops .del:hover{color:var(--warn)}}
+.si .ops .del{color:var(--warn)}
+@media (min-width:861px){.prev{overflow-y:auto;scrollbar-width:none;padding-bottom:16px}.prev::-webkit-scrollbar{display:none}}
+.proof{width:fit-content;max-width:100%}
+/* 교정쇄 */
+.prev::before{content:'';position:absolute;z-index:-1;right:-4vw;top:0;width:60%;height:70%;background:var(--dot);background-size:8px 8px;-webkit-mask-image:radial-gradient(ellipse at 100% 0,#000 0,transparent 70%);mask-image:radial-gradient(ellipse at 100% 0,#000 0,transparent 70%)}
+.app{isolation:isolate}
+.proof{position:relative;padding:12px;background:var(--paper);border:1px solid var(--line)}
+.proof::before,.proof::after{content:'';position:absolute;width:14px;height:14px;border:0 solid var(--acc)}
+.proof::before{top:-1px;left:-1px;border-top-width:2px;border-left-width:2px}
+.proof::after{bottom:-1px;right:-1px;border-bottom-width:2px;border-right-width:2px}
+#cv{display:block}
+
+.cap{align-items:center}
+.cap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font:500 12px/1.4 var(--mono);letter-spacing:.05em;color:var(--mute);margin-top:10px}
+#msg{margin:8px 0 0;font-size:14px;min-height:22px}
+#msg.warn{color:var(--warn);font-weight:700}
+#fallback img{display:block;width:100%;margin-top:10px}
+.globe{position:fixed;z-index:-1;right:-70px;bottom:-80px;width:clamp(240px,24vw,360px);color:var(--line);pointer-events:none}
+@media (max-width:860px){.globe{display:none}}
+
+/* 신청서 항목 */
+.form{display:grid;gap:0}
+fieldset{margin:0;border:0;padding:0 0 32px;min-width:0}
+legend{display:grid;grid-template-columns:2.4rem 1fr;align-items:baseline;width:100%;padding:12px 0 10px;border-top:2px solid var(--ink);font-weight:900;font-size:18px;line-height:1.3;letter-spacing:-.01em}
+legend .n{font:400 26px/1 'Anton',sans-serif;color:var(--acc)}
+legend{padding:0!important;display:block!important}
+.fold{display:grid;grid-template-columns:2.4rem 1fr auto;align-items:baseline;width:100%;text-align:start;font:inherit;font-weight:900;font-size:18px;line-height:1.3;min-height:48px;padding:12px 0 10px}
+.fold::after{content:'−';font:500 18px/1 var(--mono);color:var(--mute)}
+.fold[aria-expanded=false]::after{content:'+'}
+fieldset.shut{padding-bottom:0}
+.fbody[hidden]{display:none}
+.hint{font-size:14px;line-height:1.65;color:var(--mute);margin:10px 0 0;text-wrap:pretty}
+.hint b{color:var(--ink);font-family:var(--mono)}
+
+/* 장부 줄 */
+.ledger{border-top:1px solid var(--line)}
+.lrow{display:grid;grid-template-columns:6.5rem minmax(0,1fr);align-items:stretch;border-bottom:1px solid var(--line)}
+.lrow label{display:flex;align-items:center;font-size:14px;font-weight:700;color:var(--mute);border-right:1px dotted var(--line)}
+.lrow input[type=text]{padding:12px 0 12px 14px}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:transparent;border:0;border-radius:0;padding:10px 0}
+input[type=text]::placeholder,textarea::placeholder{color:var(--mute);opacity:.75}
+.line{border-bottom:1px solid var(--line)!important}
+textarea{display:block;resize:vertical;line-height:1.7;padding:10px 12px;border:1px solid var(--line);background:var(--paper)}
+.stack label{display:block;font-size:14px;font-weight:700;color:var(--mute);margin:16px 0 0}
+
+/* □ / ■ 고르기 */
+.cat{display:grid;grid-template-columns:6.5rem minmax(0,1fr);border-bottom:1px solid var(--line)}
+.cat .opts{padding:8px 0 0 14px}
+.cat input[type=text]{margin:0 0 10px 14px;width:calc(100% - 14px)}
+.cat:first-child{border-top:1px solid var(--line)}
+.catname{font:600 13px/1.3 var(--mono);letter-spacing:.04em;padding:20px 0 10px;grid-row:span 2;border-right:1px dotted var(--line)}
+.catname small{display:block;font:500 13px/1.4 'Noto Sans KR',sans-serif;letter-spacing:0;color:var(--mute);margin-top:4px}
+.opts{display:flex;flex-wrap:wrap;gap:0 16px}
+.opts button,.presets button{font-size:15px;display:inline-flex;align-items:center;gap:6px}
+.presets button{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px;text-decoration-color:transparent}
+.presets button[aria-pressed=true]{text-decoration-color:var(--ink);text-decoration-thickness:2px}
+.presets button[aria-pressed=true] .sw{outline:2px solid var(--ink);outline-offset:1px}
+.opts button::before{content:'□';font-family:var(--mono);font-size:15px;color:var(--mute)}
+.opts button[aria-pressed=true],.presets button[aria-pressed=true]{font-weight:800}
+.opts button[aria-pressed=true]::before{content:'■';color:var(--acc)}
+.cat input[type=text]{grid-column:2;font-size:15px;padding:6px 0;border-bottom:1px dashed var(--line)}
+
+/* 색 */
+.presets{display:flex;flex-wrap:wrap;gap:0 18px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.presets .sw{width:21px;height:12px;display:inline-block;flex:none;outline:1px solid var(--line);outline-offset:-1px}
+.duo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 0 12px;border-bottom:1px solid var(--line)}
+.duo .lab{font-size:14px;font-weight:700;color:var(--mute);width:100%}
+.dc{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;font-weight:700;cursor:pointer}
+.dc small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+.swap{font-size:18px;min-width:32px;text-decoration:none}
+.duogo{min-height:40px;font-size:14px;padding:0 14px;margin-left:auto}
+.presets .lab{font-size:14px;font-weight:700;line-height:44px;color:var(--mute);margin-right:4px}
+.pgroup{border-bottom:1px solid var(--line);padding-bottom:6px}
+.pgroup h3{margin:0;padding:16px 0 4px;font-size:14px;font-weight:800;line-height:1.3;color:var(--ink)}
+.parts{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.parts > :nth-child(odd):not(.chips){padding-right:14px}
+.parts > :nth-child(even):not(.chips){border-left:1px dotted var(--line);padding-left:14px}
+@media (max-width:420px){.parts{grid-template-columns:1fr}.parts > *{padding-left:0!important;padding-right:0!important;border-left:0!important}}
+.pc small{display:block;font-size:13px;font-weight:400;line-height:1.45;color:var(--mute);margin-top:2px}
+.pc.chips{display:flex;align-items:center;gap:4px;min-height:44px;font-size:14px;border-bottom:1px dotted var(--line);grid-column:1/-1}
+.pc.chips span{margin-left:8px}
+label.pc{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:center;min-height:48px;padding:8px 0;font-size:15px;font-weight:600;line-height:1.35;cursor:pointer;border-bottom:1px dotted var(--line)}
+input[type=color]{width:30px;height:30px;border:1px solid var(--ink);border-radius:0;padding:0;background:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:0;border-radius:0}
+input[type=color]::-moz-color-swatch{border:0;border-radius:0}
+
+/* 켜고 끄기 */
+.check{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:15px;font-weight:700;min-height:44px;cursor:pointer}
+.check input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
+.notice[hidden]{display:none}
+
+/* 드림 목록 */
+#genre{border-top:1px solid var(--line)}
+.row > input,.row > textarea{border-left:1px dotted var(--line)!important;padding-left:10px!important}
+.row{display:grid;grid-template-columns:2rem minmax(0,1fr) minmax(0,1.5fr) 36px;gap:0;align-items:start;border-bottom:1px solid var(--line)}
+.row .idx{font:600 12px/1 var(--mono);color:var(--mute);padding-top:16px;font-variant-numeric:tabular-nums}
+.row textarea{border:0;background:transparent;padding:10px 0;min-height:44px}
+.row button{font:400 20px/1 var(--mono);color:var(--mute)}
+@media (hover:hover) and (pointer:fine){.row button:hover{color:var(--acc)}}
+.add{margin-top:6px}
+
+/* 안내 */
+.guide{border:1px solid var(--line);background:var(--paper);margin:20px 0 18px;padding:0 14px}
+.guide summary{cursor:pointer;font-weight:800;min-height:48px;display:flex;align-items:center;list-style:none}
+.guide summary::-webkit-details-marker{display:none}
+.guide summary::before{content:'+';font-family:var(--mono);width:1.8rem;color:var(--acc)}
+.guide[open] summary::before{content:'−'}
+.guide ol{margin:0 0 12px;padding-left:1.8rem;font-size:14px;line-height:1.7}
+.guide p b{color:var(--ink)}
+.guide p{font-size:14px;color:var(--mute);margin:0 0 16px 1.8rem;text-wrap:pretty}
+.credit{font:500 12px/1.4 var(--mono);letter-spacing:.05em;color:var(--mute);margin:8px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header class="top">
+<span class="bigword" aria-hidden="true">MAIN</span><span class="cross tl" aria-hidden="true"></span><span class="cross tr" aria-hidden="true"></span>
+<div><span class="code">MAIN TWEET — EDITOR · 1500×500<span class="chips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span><h1>티켓 메인트 편집기<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0 57 43 100 50 57 57 50 100 43 57 0 50 43 43Z" fill="currentColor"/></svg></h1><p>왼쪽 칸을 채우면 오른쪽 미리보기에 바로 그려져요.</p></div>
+<div class="acts"><button type="button" class="tb" id="reset">예시로 되돌리기</button><button type="button" class="tb" id="exportJson">작업 파일 저장</button><button type="button" class="tb" id="importJson">작업 파일 불러오기</button><input type="file" id="jsonFile" accept=".json,application/json" hidden><button type="button" class="stamp" id="save">PNG 저장</button></div>
+</header>
+
+<div class="app"><div class="side">
+<details class="guide"><summary>사용 방법</summary>
+<ol>
+<li>A에 닉네임, 아이디, 한 줄 소개를 적어요.</li>
+<li>B에서 프리셋을 고른 뒤, 바꾸고 싶은 파츠만 색을 바꿔요.</li>
+<li>C 소비 성향은 눌러서 고르고, 없는 건 점선 칸에 쉼표로 적어요.</li>
+<li>D·E는 한 줄에 하나씩 적어요. 맨 아래 안내 칸은 체크로 켜고 꺼요.</li>
+<li>F는 '+ 캐릭터 추가'로 늘려요. 번호는 자동으로 붙어요.</li>
+<li>교정쇄 아래에 넘침 경고가 없으면 'PNG 저장'을 눌러요. 3000×1000으로 저장돼요.</li>
+<li>나중에 이어서 고치려면 '작업 파일 저장'으로 .json을 받아 두고, '작업 파일 불러오기'로 다시 열어요.</li>
+</ol>
+<p><b>이 편집기는 앵챗계 안에서만 사용해 주세요. 앵챗계 밖으로는 유포하지 말아 주세요.</b></p>
+<p>입력한 내용은 이 브라우저에만 남고 어디로도 보내지지 않아요. 브라우저 기록을 지우거나 다른 기기에서 열면 사라지니 작업 파일로 백업해 두세요. 이미지 오른쪽 아래의 틀 제작 표기는 지우지 말아 주세요.</p>
+</details>
+<form class="form" id="f" autocomplete="off">
+<fieldset><legend><span class="n">A</span>기본 정보</legend>
+<div class="ledger">
+<div class="lrow"><label for="name">닉네임</label><input type="text" id="name"></div>
+<div class="lrow"><label for="handle">아이디</label><input type="text" id="handle"></div>
+<div class="lrow"><label for="intro">한 줄 소개</label><input type="text" id="intro"></div>
+<div class="lrow"><label for="no">번호</label><input type="text" id="no"></div>
+<div class="lrow"><label for="date">날짜</label><input type="text" id="date"></div>
+</div>
+</fieldset>
+<fieldset><legend><span class="n">B</span>파츠별 색</legend>
+<div class="presets" id="presets"></div>
+<div class="duo" role="group" aria-label="두 색으로 자동 조합">
+<span class="lab">두 색으로 조합</span>
+<label class="dc"><input type="color" id="duoA" value="#2638E8"><span>주색<small>칸·숫자·강조</small></span></label>
+<button type="button" class="tb swap" id="duoSwap" aria-label="주색과 보조색 바꾸기">⇄</button>
+<label class="dc"><input type="color" id="duoB" value="#FFD60A"><span>보조색<small>바깥 배경·장식</small></span></label>
+<button type="button" class="stamp duogo" id="duoGo">이 두 색으로 칠하기</button>
+</div>
+<div id="parts"></div>
+<p class="hint">프리셋을 고르면 전체가 한 번에 칠해져요. 칸 하나가 비슷한 역할의 파츠를 같이 칠해요. 작은 글씨로 어디가 바뀌는지 적어 두었어요.</p>
+</fieldset>
+<fieldset><legend><span class="n">C</span>01 소비 성향</legend><div id="consume"></div><p class="hint">눌러서 고르고, 다시 누르면 빠져요. 목록에 없는 건 점선 칸에 쉼표로 적어요.</p></fieldset>
+<fieldset><legend><span class="n">D</span>02 NG 지뢰</legend><textarea id="ng" rows="6" aria-describedby="ngHint"></textarea><p class="hint" id="ngHint">한 줄에 하나씩. 줄 맨 앞에 <b>&gt;</b>를 쓰면 바로 위 항목 아래에 작은 설명으로 붙어요.</p></fieldset>
+<fieldset><legend><span class="n">E</span>NOTI 공지</legend><textarea id="noti" rows="6" aria-describedby="notiHint"></textarea><p class="hint" id="notiHint">한 줄에 하나씩. <b>**단어**</b>는 굵게, 줄 맨 앞에 <b>!</b>를 쓰면 그 줄은 강조돼요.</p>
+<label class="check"><input type="checkbox" id="noticeOn"> 맨 아래 안내 칸 켜기</label>
+<div class="notice stack" id="noticeBox"><label for="notice1">안내 첫 줄 (굵게)</label><input type="text" class="line" id="notice1" placeholder="예: 비공개 배려 리스트가 있습니다."><label for="notice2">안내 둘째 줄</label><input type="text" class="line" id="notice2" placeholder="예: (직멘, 탐라 유입XX)"></div>
+</fieldset>
+<fieldset><legend><span class="n">F</span>03 드림 · 장르</legend><div id="genre"></div><button type="button" class="tb add" data-add="genre">+ 캐릭터 추가</button><p class="hint">번호는 순서대로 붙어요. 출처 칸에서 줄을 바꾸면 오른쪽에 두 줄로 적혀요.</p></fieldset>
+<fieldset id="stk"><legend><span class="n">G</span>스티커</legend>
+<label class="tb stkadd" for="stkFile">+ PNG 스티커 추가</label><input type="file" id="stkFile" accept="image/png,image/webp,image/gif" multiple hidden>
+<ol class="stklist" id="stkList"></ol>
+<p class="hint">투명 배경 PNG를 올려 꾸며요. 미리보기에서 스티커를 끌어서 옮겨요. ↑↓는 겹치는 순서, ×는 삭제예요.</p>
+</fieldset>
+</form>
+
+<p class="credit">TEMPLATE · @a1ette</p>
+</div>
+<section class="prev" aria-label="미리보기"><div class="pbar"><button type="button" class="tb" id="foldSide" aria-pressed="false">◀ 편집 칸 접기</button></div><div class="proof"><canvas id="cv" width="1500" height="500" role="img" aria-label="티켓 메인트 미리보기" ></canvas></div><div class="cap"><span>PROOF — 1500 × 500</span><span>PNG 3000 × 1000</span></div><p id="msg" aria-live="polite"></p><div id="fallback"></div></section>
+</div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const CONSUME = [
+  ['TYPE', '성향', ['성인', '미성년자', '극오픈', '오픈', '온리', '극온리', '이입', '반이입', '비이입']],
+  ['PAIR', '페어', ['드림', 'HL', 'BL', 'GL', 'NCP', 'CP', '올캐러']],
+  ['MAKE', '만드는 것', ['그림', '글', '디자인', '영상']],
+  ['ACTIVITY', '활동', ['1차 창작', '2차 창작', '소비', '구독 위주']]
+];
+// options that can't be picked together
+const EXCL = [['성인', '미성년자'], ['극오픈', '오픈', '온리', '극온리'], ['이입', '반이입', '비이입']];
+const DEF = {
+  name: '닉네임', handle: '@id', intro: '한 줄 소개를 적어 주세요', no: '000', date: '2026. 12',
+  preset: 'blue',
+  consume: { TYPE: ['성인', '오픈'], PAIR: ['드림', 'HL'], MAKE: ['그림'], ACTIVITY: ['2차 창작', '소비'] },
+  consumeExtra: { TYPE: '', PAIR: '', MAKE: '', ACTIVITY: '' },
+  ng: '지뢰 항목 하나\n> 짧은 설명을 이렇게 붙일 수 있어요\n지뢰 항목 둘\n지뢰 항목 셋',
+  noti: '주력 장르나 활동을 적어요\n**굵게** 쓰고 싶은 말은 별 두 개로\n!강조할 줄은 맨 앞에 느낌표\n자유롭게 한 줄씩',
+  noticeOn: true, notice1: '비공개 배려 리스트가 있습니다.', notice2: '(직멘, 탐라 유입XX)',
+  genre: [['캐릭터 이름', 'ⓒ 작품명'], ['캐릭터 이름', 'ⓒ 작품명'], ['캐릭터 이름', 'ⓒ 작품명']],
+  stickers: []
+};
+// [tone, accent, mode, label, overrides]
+const PT = ['handle', 'secNum', 'genreNum', 'ngMark', 'notiDot', 'noticeMark', 'star2', 'orbit', 'ngSub', 'notiHl', 'notice2'];
+const each = (keys, v) => Object.fromEntries(keys.map((k) => [k, v]));
+const PRESETS = {
+  blue: ['#2638E8', '', 'tone', '코발트'],
+  mono: ['#4A4A4A', '', 'tone', '모노크롬'],
+  lavender: ['#7B5FD1', '', 'tone', '라벤더 핑크', {
+    outer: '#D9CEF6', ticket: '#FFFAFC', glow: '#FFFAFC', tagText: '#FFFAFC', shadow: '#B9A9EE',
+    name: '#2F2350', secEn: '#2F2350', intro: '#2F2350', consumeVal: '#2F2350', ngText: '#2F2350', notiText: '#2F2350', notice1: '#2F2350', genreName: '#2F2350',
+    microTop: '#6B5A99', nameLabel: '#6B5A99', secKo: '#6B5A99', consumeKey: '#6B5A99', genreSrc: '#6B5A99',
+    ...each(PT, '#8466D4'), orbit: '#9C86E0',
+    headrule: '#2F2350', rule: '#E6DCF4', frame: '#E6DCF4', cross: '#8E7BC4',
+    bigword: '#FBE4EE', halftone: '#F5BFD3', globe: '#BCAAF0', star: '#8E7BC4', tag: '#2F2350', barcode: '#2F2350',
+    stub: '#FFB8D4', admit: '#FFFFFF', stubNo: '#2F2350', stubTitle: '#2F2350', stubInfo: '#4A3A78', stubDots: '#FFFFFF', perf: '#FFFFFF', barBox: '#FFFAFC', stubBar: '#2F2350',
+    chip1: '#2F2350', chip2: '#8466D4', chip3: '#D9CEF6', chip4: '#FFB8D4', chip5: '#FBE4EE' }],
+  sea: ['#1C78B8', '', 'tone', '바다', {
+    outer: '#86C7E0', ticket: '#F6FBFD', glow: '#F6FBFD', tagText: '#F6FBFD', shadow: '#2C6E96',
+    name: '#0E2A47', secEn: '#0E2A47', intro: '#0E2A47', consumeVal: '#0E2A47', ngText: '#0E2A47', notiText: '#0E2A47', notice1: '#0E2A47', genreName: '#0E2A47',
+    microTop: '#4A6A85', nameLabel: '#4A6A85', secKo: '#4A6A85', consumeKey: '#4A6A85', genreSrc: '#4A6A85',
+    ...each(PT, '#1C78B8'), orbit: '#3FA0C9',
+    headrule: '#0E2A47', rule: '#CFE5EF', frame: '#CFE5EF', cross: '#4A6A85',
+    bigword: '#E2F2F8', halftone: '#A6D8EA', globe: '#7DBFDA', star: '#0E2A47', tag: '#0E2A47', barcode: '#0E2A47',
+    stub: '#12507F', admit: '#F2DDB0', stubNo: '#F6FBFD', stubTitle: '#F6FBFD', stubInfo: '#CFE5EF', stubDots: '#86C7E0', perf: '#F6FBFD', barBox: '#F6FBFD', stubBar: '#0E2A47',
+    chip1: '#0E2A47', chip2: '#12507F', chip3: '#1C78B8', chip4: '#86C7E0', chip5: '#F2DDB0' }],
+  olive: ['#5E6B2E', '', 'tone', '올리브', {
+    outer: '#B7BE8C', ticket: '#FAF8EF', glow: '#FAF8EF', tagText: '#FAF8EF', shadow: '#5E6B2E',
+    name: '#2A2E18', secEn: '#2A2E18', intro: '#2A2E18', consumeVal: '#2A2E18', ngText: '#2A2E18', notiText: '#2A2E18', notice1: '#2A2E18', genreName: '#2A2E18',
+    microTop: '#666B4C', nameLabel: '#666B4C', secKo: '#666B4C', consumeKey: '#666B4C', genreSrc: '#666B4C',
+    ...each(PT, '#5E6B2E'), orbit: '#8A9550',
+    headrule: '#2A2E18', rule: '#E2E2CC', frame: '#E2E2CC', cross: '#666B4C',
+    bigword: '#EEEEDD', halftone: '#C9CDA3', globe: '#A3AA74', star: '#2A2E18', tag: '#2A2E18', barcode: '#2A2E18',
+    stub: '#5E6B2E', admit: '#E3D9A8', stubNo: '#FAF8EF', stubTitle: '#FAF8EF', stubInfo: '#E2E2CC', stubDots: '#B7BE8C', perf: '#FAF8EF', barBox: '#FAF8EF', stubBar: '#2A2E18',
+    chip1: '#2A2E18', chip2: '#5E6B2E', chip3: '#8A9550', chip4: '#B7BE8C', chip5: '#E3D9A8' }],
+  byellow: ['#1E3BFF', '', 'tone', '블루 레모네이드', {
+    outer: '#FFD60A', ticket: '#FFFFFF', glow: '#FFFFFF', tagText: '#FFD60A', shadow: '#1E3BFF',
+    name: '#0B1A5C', secEn: '#0B1A5C', intro: '#0B1A5C', consumeVal: '#0B1A5C', ngText: '#0B1A5C', notiText: '#0B1A5C', notice1: '#0B1A5C', genreName: '#0B1A5C',
+    microTop: '#3A4A8F', nameLabel: '#3A4A8F', secKo: '#3A4A8F', consumeKey: '#3A4A8F', genreSrc: '#3A4A8F',
+    ...each(PT, '#1E3BFF'), orbit: '#1E3BFF',
+    headrule: '#0B1A5C', rule: '#D5DBFF', frame: '#D5DBFF', cross: '#1E3BFF',
+    bigword: '#FFF3B0', halftone: '#FFD60A', globe: '#8B9BFF', star: '#1E3BFF', tag: '#1E3BFF', barcode: '#0B1A5C',
+    stub: '#1E3BFF', admit: '#FFD60A', stubNo: '#FFFFFF', stubTitle: '#FFD60A', stubInfo: '#FFFFFF', stubDots: '#FFD60A', perf: '#FFD60A', barBox: '#FFFFFF', stubBar: '#0B1A5C',
+    chip1: '#0B1A5C', chip2: '#1E3BFF', chip3: '#8B9BFF', chip4: '#FFD60A', chip5: '#FFFFFF' }],
+  wine: ['#4A4A4A', '#C10013', 'accent', '와인', {
+    outer: '#111111', ticket: '#F4F2F1', glow: '#F4F2F1', tagText: '#F4F2F1', shadow: '#000000',
+    ...each(PT, '#C10013'), orbit: '#C10013',
+    stub: '#C10013', admit: '#F8D9DC', stubNo: '#F4F2F1', stubTitle: '#F4F2F1', stubInfo: '#F8D9DC', stubDots: '#111111', perf: '#F4F2F1', barBox: '#F4F2F1', stubBar: '#111111',
+    halftone: '#E59AA2', globe: '#D46A75', bigword: '#F6DDE0', star: '#111111', tag: '#111111', barcode: '#111111',
+    chip1: '#111111', chip2: '#4A4A4A', chip3: '#C10013', chip4: '#E59AA2', chip5: '#F4F2F1' }],
+  navygold: ['#0C0893', '', 'tone', '새벽', {
+    outer: '#000000', ticket: '#FBF7F0', glow: '#FBF7F0', tagText: '#E7BF81', shadow: '#0C0893',
+    name: '#000000', secEn: '#000000', intro: '#000000', consumeVal: '#000000', ngText: '#000000', notiText: '#000000', notice1: '#000000', genreName: '#000000',
+    microTop: '#3A3870', nameLabel: '#3A3870', secKo: '#3A3870', consumeKey: '#3A3870', genreSrc: '#3A3870',
+    ...each(PT, '#0C0893'), orbit: '#C99E5C',
+    headrule: '#000000', rule: '#EADBC2', frame: '#E2CDAA', cross: '#0C0893',
+    bigword: '#F3E6CF', halftone: '#E7BF81', globe: '#D6AD6E', star: '#0C0893', tag: '#000000', barcode: '#000000',
+    stub: '#0C0893', admit: '#E7BF81', stubNo: '#E7BF81', stubTitle: '#FBF7F0', stubInfo: '#E7BF81', stubDots: '#E7BF81', perf: '#E7BF81', barBox: '#FBF7F0', stubBar: '#000000',
+    chip1: '#000000', chip2: '#0C0893', chip3: '#3A3870', chip4: '#E7BF81', chip5: '#FBF7F0' }],
+  abyss: ['#5B2BB5', '', 'tone', '심연', {
+    outer: '#000000', ticket: '#E9E4F5', glow: '#E9E4F5', tagText: '#E9E4F5', shadow: '#3B1C78',
+    name: '#0E0A1A', secEn: '#0E0A1A', intro: '#0E0A1A', consumeVal: '#0E0A1A', ngText: '#0E0A1A', notiText: '#0E0A1A', notice1: '#0E0A1A', genreName: '#0E0A1A',
+    microTop: '#4D4366', nameLabel: '#4D4366', secKo: '#4D4366', consumeKey: '#4D4366', genreSrc: '#4D4366',
+    ...each(PT, '#5B2BB5'), orbit: '#7A4FD6',
+    headrule: '#0E0A1A', rule: '#CFC6E6', frame: '#CFC6E6', cross: '#4D4366',
+    bigword: '#DCD4EF', halftone: '#B7A6E3', globe: '#9C86D8', star: '#5B2BB5', tag: '#0E0A1A', barcode: '#0E0A1A',
+    stub: '#3E1A85', admit: '#CDB8FF', stubNo: '#FFFFFF', stubTitle: '#FFFFFF', stubInfo: '#CDB8FF', stubDots: '#000000', perf: '#000000', barBox: '#E9E4F5', stubBar: '#0E0A1A',
+    chip1: '#000000', chip2: '#3E1A85', chip3: '#5B2BB5', chip4: '#B7A6E3', chip5: '#E9E4F5' }],
+  sky2: ['#2C8FD6', '', 'tone', '맑은 하늘', {
+    outer: '#A4D7F6', ticket: '#FFFFFF', glow: '#FFFFFF', tagText: '#FFFFFF', shadow: '#6FB7E6',
+    name: '#123A5C', secEn: '#123A5C', intro: '#123A5C', consumeVal: '#123A5C', ngText: '#123A5C', notiText: '#123A5C', notice1: '#123A5C', genreName: '#123A5C',
+    microTop: '#4E7393', nameLabel: '#4E7393', secKo: '#4E7393', consumeKey: '#4E7393', genreSrc: '#4E7393',
+    ...each(PT, '#2C8FD6'), orbit: '#5DB4EC',
+    headrule: '#123A5C', rule: '#D9ECF8', frame: '#D9ECF8', cross: '#4E7393',
+    bigword: '#EAF6FE', halftone: '#BFE3F9', globe: '#8CC9EF', star: '#2C8FD6', tag: '#123A5C', barcode: '#123A5C',
+    stub: '#5DB4EC', admit: '#FFFFFF', stubNo: '#FFFFFF', stubTitle: '#FFFFFF', stubInfo: '#FFFFFF', stubDots: '#FFFFFF', perf: '#FFFFFF', barBox: '#FFFFFF', stubBar: '#123A5C',
+    chip1: '#123A5C', chip2: '#2C8FD6', chip3: '#5DB4EC', chip4: '#A4D7F6', chip5: '#FFFFFF' }],
+  jirai: ['#E8679A', '', 'tone', '소공녀', {
+    outer: '#F7C3D5', ticket: '#FFF6F9', glow: '#FFF6F9', tagText: '#F7B8CE', shadow: '#1A1A1A',
+    name: '#141414', secEn: '#141414', intro: '#141414', consumeVal: '#141414', ngText: '#141414', notiText: '#141414', notice1: '#141414', genreName: '#141414',
+    microTop: '#5A4650', nameLabel: '#5A4650', secKo: '#5A4650', consumeKey: '#5A4650', genreSrc: '#5A4650',
+    ...each(PT, '#E0558E'), orbit: '#141414',
+    headrule: '#141414', rule: '#F2D3DE', frame: '#F2D3DE', cross: '#141414',
+    bigword: '#FCE3EC', halftone: '#F5B5CB', globe: '#EFA2BE', star: '#141414', tag: '#141414', barcode: '#141414',
+    stub: '#1A1A1A', admit: '#F7B8CE', stubNo: '#FFFFFF', stubTitle: '#F7B8CE', stubInfo: '#F7B8CE', stubDots: '#F7B8CE', perf: '#F7B8CE', barBox: '#FFF6F9', stubBar: '#141414',
+    chip1: '#141414', chip2: '#5A4650', chip3: '#E0558E', chip4: '#F7B8CE', chip5: '#FFF6F9' }],
+  apple: ['#C8202F', '', 'tone', '사과', {
+    outer: '#CFE89C', ticket: '#FFFDF5', glow: '#FFFDF5', tagText: '#FFFDF5', shadow: '#9CC65A',
+    name: '#2A2418', secEn: '#2A2418', intro: '#2A2418', consumeVal: '#2A2418', ngText: '#2A2418', notiText: '#2A2418', notice1: '#2A2418', genreName: '#2A2418',
+    microTop: '#5E6A45', nameLabel: '#5E6A45', secKo: '#5E6A45', consumeKey: '#5E6A45', genreSrc: '#5E6A45',
+    ...each(PT, '#C8202F'), orbit: '#7DB83A',
+    headrule: '#2A2418', rule: '#E3EBCF', frame: '#E3EBCF', cross: '#5E6A45',
+    bigword: '#EEF6DA', halftone: '#BEDF82', globe: '#93C953', star: '#C8202F', tag: '#2A2418', barcode: '#2A2418',
+    stub: '#D7263D', admit: '#CFE89C', stubNo: '#FFFDF5', stubTitle: '#FFFDF5', stubInfo: '#FFE3E6', stubDots: '#FFFDF5', perf: '#FFFDF5', barBox: '#FFFDF5', stubBar: '#2A2418',
+    chip1: '#8E1420', chip2: '#D7263D', chip3: '#93C953', chip4: '#CFE89C', chip5: '#FFFDF5' }],
+  pink: ['#4A4A4A', '#E8157F', 'accent', '체리 블랙'],
+  yellow: ['#4A4A4A', '#F5C400', 'accent', '꿀벌', {
+    ticket: '#FFFFFF', glow: '#FFFFFF', tagText: '#FFFFFF', shadow: '#111111', ...each(PT, '#111111'),
+    name: '#111111', secEn: '#111111', headrule: '#111111', star: '#111111', tag: '#111111', barcode: '#111111',
+    rule: '#CFCFCF', frame: '#CFCFCF', cross: '#111111', halftone: '#F2CF3D', globe: '#E0B800', bigword: '#FFF3B8',
+    stub: '#111111', admit: '#F5C400', stubNo: '#FFFFFF', stubTitle: '#F5C400', stubInfo: '#FFFFFF', stubDots: '#F5C400', perf: '#F5C400', barBox: '#FFFFFF', stubBar: '#111111',
+    chip1: '#111111', chip2: '#4A4A4A', chip3: '#F5C400', chip4: '#FFE57A', chip5: '#FFFFFF' }],
+  silver: ['#4A4A4A', '', 'tone', '크롬', {
+    outer: '#121212', ticket: '#E7E9ED', glow: '#E7E9ED', tagText: '#E7E9ED', shadow: '#000000',
+    name: '#111111', secEn: '#111111', intro: '#111111', consumeVal: '#111111', ngText: '#111111', notiText: '#111111', notice1: '#111111', genreName: '#111111',
+    microTop: '#555961', nameLabel: '#555961', secKo: '#555961', consumeKey: '#555961', genreSrc: '#555961',
+    ...each(PT, '#111111'), orbit: '#8E939C',
+    headrule: '#111111', rule: '#B9BDC5', frame: '#B9BDC5', cross: '#111111',
+    bigword: '#D5D8DE', halftone: '#A9AEB7', globe: '#9DA2AB', star: '#111111', tag: '#111111', barcode: '#111111',
+    stub: '#121212', admit: '#C9CDD4', stubNo: '#E7E9ED', stubTitle: '#E7E9ED', stubInfo: '#C9CDD4', stubDots: '#C9CDD4', perf: '#C9CDD4', barBox: '#E7E9ED', stubBar: '#111111',
+    chip1: '#121212', chip2: '#555961', chip3: '#9DA2AB', chip4: '#C9CDD4', chip5: '#E7E9ED' }],
+  icecream: ['#E0607E', '', 'tone', '아이스크림', {
+    outer: '#F7C3D2', ticket: '#FFF8EC', glow: '#FFF8EC', tagText: '#FFF8EC', shadow: '#E59BB0',
+    name: '#4A2E24', secEn: '#4A2E24', intro: '#4A2E24', consumeVal: '#4A2E24', ngText: '#4A2E24', notiText: '#4A2E24', notice1: '#4A2E24', genreName: '#4A2E24',
+    microTop: '#7A5446', nameLabel: '#7A5446', secKo: '#7A5446', consumeKey: '#7A5446', genreSrc: '#7A5446',
+    ...each(PT, '#E0607E'), orbit: '#7FCFB2',
+    headrule: '#4A2E24', rule: '#EBCBD2', frame: '#EBCBD2', cross: '#7A5446',
+    bigword: '#FBE3EA', halftone: '#F4B3C6', globe: '#9FDCC6', star: '#4A2E24', tag: '#4A2E24', barcode: '#4A2E24',
+    stub: '#9FDCC6', admit: '#FFFFFF', stubNo: '#4A2E24', stubTitle: '#4A2E24', stubInfo: '#4A2E24', stubDots: '#FFFFFF', perf: '#FFFFFF', barBox: '#FFF8EC', stubBar: '#4A2E24',
+    chip1: '#4A2E24', chip2: '#E0607E', chip3: '#F7C3D2', chip4: '#9FDCC6', chip5: '#FFF4D6' }]
+};
+// two colours → a whole matching palette (main colour for the stub and points, second colour for the frame and decoration)
+const lum = (h) => { const c = hexRGB(h).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+// darken toward a deep shade of the same hue (keeps the colour, not grey) until it reads on bg
+const darkUntil = (h, bg, min) => { const rgb = hexRGB(h), deep = rgb.map((v) => v * .22); let k = 0, c = h; while (contrast(c, bg) < min && k < 1) { k += .05; c = mixTo(rgb, deep, k); } return contrast(c, bg) < min ? mixTo(rgb, [12, 12, 16], .85) : c; };
+const mixHex = (a, b, k) => mixTo(hexRGB(a), hexRGB(b), k);
+function duoColors(A, B) {
+  const W = '#FFFFFF', ticket = mixHex(A, W, .95);
+  const ink = darkUntil(mixHex(A, '#0A0A0E', .78), ticket, 10);
+  const label = darkUntil(mixHex(mixHex(A, '#6B6B6B', .5), '#0A0A0E', .35), ticket, 5);
+  const point = darkUntil(A, ticket, 3.2);
+  const stub = A, onStub = contrast(W, stub) >= 2.6 ? W : ink;
+  const admit = contrast(B, stub) >= 2.2 ? B : (onStub === W ? mixHex(B, W, .6) : ink);
+  const soft = mixHex(B, ticket, .45), faint = mixHex(B, W, .82), line = mixHex(A, W, .8);
+  const T = ['name', 'secEn', 'intro', 'consumeVal', 'ngText', 'notiText', 'notice1', 'genreName'], L = ['microTop', 'nameLabel', 'secKo', 'consumeKey', 'genreSrc'];
+  return fixShadow(Object.assign(build(A, '', 'tone'), each(T, ink), each(L, label), each(PT, point), {
+    outer: B, ticket, glow: ticket, tagText: ticket, shadow: mixHex(B, '#000000', .35),
+    orbit: point, headrule: ink, rule: line, frame: line, cross: label,
+    bigword: faint, halftone: soft, globe: mixHex(B, A, .35), star: point, tag: ink, barcode: ink,
+    stub, admit, stubNo: onStub, stubTitle: onStub, stubInfo: onStub, stubDots: onStub, perf: B, barBox: ticket, stubBar: ink,
+    chip1: ink, chip2: stub, chip3: mixHex(A, B, .5), chip4: B, chip5: ticket }));
+}
+// the drop shadow must read on its own: never the same as the stub, the ticket or the outer background.
+// light background → a deeper shade of the background; dark background → a muted shade of the stub.
+function fixShadow(c) {
+  const out = hexRGB(c.outer);
+  let sh = lum(c.outer) > .12 ? mixTo(out, out.map((v) => v * .45), .6) : mixHex(c.stub, c.outer, .5);
+  const ok = (x) => contrast(x, c.stub) >= 1.35 && contrast(x, c.outer) >= 1.35 && contrast(x, c.ticket) >= 1.35;
+  if (!ok(sh)) sh = mixHex(c.ticket, c.outer, lum(c.outer) > .12 ? .2 : .7);
+  if (!ok(sh)) sh = mixHex(c.ticket, c.outer, .45);
+  c.shadow = sh; return c;
+}
+const presetColors = (k) => { const [t, a, m, , o] = PRESETS[k]; return fixShadow(Object.assign(build(t, a, m), o || {})); };
+const KEY = 'ticket-maint-v2';
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { S = null; }
+if (!S || Array.isArray(S.consume) || typeof S.ng !== 'string') S = JSON.parse(JSON.stringify(DEF));
+// stickers must be image data made by this page (a crafted work file can't slip anything else in)
+const cleanStk = (a) => (Array.isArray(a) ? a : []).filter((x) => x && /^data:image\/(png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(x.src)).map((x) => ({ src: x.src, x: +x.x || 750, y: +x.y || 250, w: +x.w || 200, r: +x.r || 0 }));
+S.stickers = cleanStk(S.stickers);
+let storeFull = false;
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); storeFull = false; } catch (e) { storeFull = true; } };
+
+/* ---------- form ---------- */
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LIST = { genre: ['캐릭터', '출처', true] };
+function renderConsume() {
+  $('consume').innerHTML = CONSUME.map(([k, ko, opts]) => `<div class="cat" role="group" aria-label="${k} ${ko}"><div class="catname">${k}<small>${ko}</small></div><div class="opts">` +
+    opts.map((o) => `<button type="button" data-cat="${k}" data-opt="${esc(o)}" aria-pressed="${S.consume[k].includes(o)}">${esc(o)}</button>`).join('') +
+    `</div><input type="text" data-extra="${k}" aria-label="${k} 직접 추가" placeholder="직접 추가 (쉼표로 구분)" value="${esc(S.consumeExtra[k] || '')}"></div>`).join('');
+}
+const consumeVal = (k) => { const opts = CONSUME.find((c) => c[0] === k)[2]; return [...opts.filter((o) => S.consume[k].includes(o)), ...String(S.consumeExtra[k] || '').split(',').map((x) => x.trim()).filter(Boolean)].join(' · '); };
+function renderList(k) {
+  const [p1, p2, multi] = LIST[k];
+  $(k).innerHTML = S[k].map((r, i) => `<div class="row"><span class="idx" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><input type="text" aria-label="${p1} ${i + 1}" placeholder="${p1}" data-k="${k}" data-i="${i}" data-j="0" value="${esc(r[0])}">` +
+    (multi ? `<textarea rows="2" aria-label="${p2} ${i + 1}" placeholder="${p2}" data-k="${k}" data-i="${i}" data-j="1">${esc(r[1])}</textarea>` : `<input type="text" aria-label="${p2} ${i + 1}" placeholder="${p2}" data-k="${k}" data-i="${i}" data-j="1" value="${esc(r[1])}">`) +
+    `<button type="button" aria-label="${i + 1}번 줄 지우기" data-del="${k}" data-i="${i}">×</button></div>`).join('');
+}
+function fill() {
+  for (const k of ['name', 'handle', 'intro', 'no', 'date', 'ng', 'noti', 'notice1', 'notice2']) $(k).value = S[k];
+  $('noticeOn').checked = !!S.noticeOn; $('noticeBox').hidden = !S.noticeOn;
+  renderConsume(); renderList('genre'); markPreset();
+}
+function renderPresets() {
+  $('presets').innerHTML = '<span class="lab">프리셋</span>' + Object.entries(PRESETS).map(([k, [t, a, m, l]]) =>
+    { const c = presetColors(k); return `<button type="button" data-p="${k}"><i class="sw" style="background:linear-gradient(90deg,${c.stub} 0 34%,${c.outer} 34% 67%,${c.ticket} 67%)"></i>${l}</button>`; }).join('');
+}
+function markPreset() { for (const b of document.querySelectorAll('#presets button')) b.setAttribute('aria-pressed', String(b.dataset.p === S.preset)); }
+$('f').addEventListener('submit', (e) => e.preventDefault());
+$('f').addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.closest('#stk')) return;
+  if (t.dataset.keys) { for (const k of t.dataset.keys.split(',')) S.colors[k] = t.value; S.preset = ''; markPreset(); changed(); return; }
+  if (t.dataset.extra) S.consumeExtra[t.dataset.extra] = t.value;
+  else if (t.id === 'noticeOn') { S.noticeOn = t.checked; $('noticeBox').hidden = !t.checked; }
+  else if (t.dataset.k) S[t.dataset.k][+t.dataset.i][+t.dataset.j] = t.value;
+  else if (t.id) S[t.id] = t.value;
+  changed();
+});
+$('f').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.cat) {
+    const a = S.consume[t.dataset.cat], o = t.dataset.opt, i = a.indexOf(o);
+    if (i < 0) { a.push(o); for (const g of EXCL) if (g.includes(o)) for (const x of g) if (x !== o && a.includes(x)) a.splice(a.indexOf(x), 1); } else a.splice(i, 1);
+    renderConsume(); $('consume').querySelector(`[data-cat="${t.dataset.cat}"][data-opt="${o}"]`)?.focus(); changed(); return;
+  }
+  if (t.dataset.del) { S[t.dataset.del].splice(+t.dataset.i, 1); renderList(t.dataset.del); changed(); }
+  else if (t.dataset.add) { S[t.dataset.add].push(['', '']); renderList(t.dataset.add); changed(); const ins = $(t.dataset.add).querySelectorAll('input'); ins[ins.length - 1]?.focus(); }
+  else if (t.dataset.p) { S.colors = presetColors(t.dataset.p); S.preset = t.dataset.p; fill(); changed(); }
+});
+$('reset').addEventListener('click', () => { S = JSON.parse(JSON.stringify(DEF)); S.colors = presetColors('blue'); selStk = -1; fill(); renderStk(); changed(); });
+
+/* ---------- colours ---------- */
+const hexRGB = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); const v = m ? m[1] : '4a4a4a'; return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)); };
+const mixTo = (b, to, k) => '#' + b.map((c, i) => Math.round(c + (to[i] - c) * k).toString(16).padStart(2, '0')).join('');
+function build(tone, accent, mode) {
+  const b = hexRGB(tone);
+  const gray = Math.max(...b) - Math.min(...b) < 12;
+  const W = [255, 255, 255], K = gray ? [10, 10, 10] : [8, 8, 14];
+  const t = { c50: mixTo(b, W, .95), c100: mixTo(b, W, .86), c300: mixTo(b, W, .55), c500: mixTo(b, W, 0), c700: mixTo(b, K, .38), c900: mixTo(b, K, .72) };
+  const acc = mode === 'accent';
+  if (acc) { const a = hexRGB(accent); t.c500 = mixTo(a, W, 0); t.p100 = mixTo(a, W, .88); t.p300 = mixTo(a, W, .6); }
+  const outer = acc ? t.c500 : t.c300, stub = acc ? t.c900 : t.c500, d3 = acc ? t.p300 : t.c300, d1 = acc ? t.p100 : t.c100, admit = acc ? t.c500 : t.c50;
+  return {
+    outer, ticket: t.c50, shadow: t.c700, glow: t.c50,
+    microTop: t.c700, nameLabel: t.c700, name: t.c900, handle: t.c500, intro: t.c900, tagText: t.c50,
+    secNum: t.c500, secEn: t.c900, secKo: t.c700,
+    consumeKey: t.c700, consumeVal: t.c900, ngMark: t.c500, ngText: t.c900, ngSub: t.c500,
+    notiDot: t.c500, notiText: t.c900, notiHl: t.c500, noticeMark: t.c500, notice1: t.c900, notice2: t.c500,
+    genreNum: t.c500, genreName: t.c900, genreSrc: t.c700,
+    headrule: t.c900, rule: t.c300, frame: t.c300, cross: t.c700,
+    bigword: d1, halftone: d3, globe: d3, orbit: t.c500, star: t.c900, star2: t.c500, tag: t.c900, barcode: t.c900,
+    chip1: t.c900, chip2: t.c700, chip3: t.c500, chip4: t.c300, chip5: t.c100,
+    stub, stubDots: t.c50, perf: t.c50, admit, stubNo: t.c50, stubTitle: t.c50, stubInfo: t.c50, barBox: t.c50, stubBar: t.c900
+  };
+}
+// migrate older saves (tone/accent/mode + parts) into one full colour map
+if (!S.colors) {
+  const o = S.tone ? [S.tone, S.accent || '', S.mode || 'tone'] : PRESETS.blue;
+  S.colors = build(...o);
+  const map = { title: ['name', 'intro', 'secEn', 'consumeVal', 'ngText', 'notiText', 'notice1', 'genreName'], sub: ['microTop', 'nameLabel', 'secKo', 'consumeKey', 'genreSrc'], point: ['handle', 'secNum', 'ngMark', 'ngSub', 'notiDot', 'notiHl', 'noticeMark', 'notice2', 'genreNum', 'star2'], deco: ['halftone', 'globe'], stubText: ['stubDots', 'perf', 'stubNo', 'stubTitle', 'stubInfo', 'barBox'] };
+  for (const [k, v] of Object.entries(S.parts || {})) { if (!/^#[0-9a-f]{6}$/i.test(v)) continue; for (const kk of map[k] || [k]) if (kk in S.colors) S.colors[kk] = v; }
+  delete S.parts; delete S.tone; delete S.accent; delete S.mode;
+}
+{ const d = presetColors('blue'); for (const k in d) if (!/^#[0-9a-f]{6}$/i.test(S.colors[k] || '')) S.colors[k] = d[k]; }
+
+/* ---------- drawing ---------- */
+const cv = $('cv'); let ctx = cv.getContext('2d'), K = 2;
+const SANS = "'Noto Sans KR', sans-serif", SERIF = "'Noto Serif KR', serif", MONO = "'IBM Plex Mono', monospace", ANTON = "'Anton', sans-serif";
+function font(w, px, fam, ls) { ctx.font = `${w} ${px}px ${fam}`; if ('letterSpacing' in ctx) ctx.letterSpacing = ls ? (px * ls).toFixed(2) + 'px' : '0px'; }
+function txt(s, x, y, col, align) { ctx.fillStyle = col; ctx.textAlign = align || 'left'; ctx.fillText(s, x, y); }
+function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function hline(x1, x2, y, col, w) { ctx.fillStyle = col; ctx.fillRect(x1, y, x2 - x1, w || 1); }
+function star(x, y, s, col, outline) {
+  const p = [[50, 0], [57, 43], [100, 50], [57, 57], [50, 100], [43, 57], [0, 50], [43, 43]];
+  ctx.beginPath(); p.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](x + a * s / 100, y + b * s / 100)); ctx.closePath();
+  if (outline) { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke(); } else { ctx.fillStyle = col; ctx.fill(); }
+}
+function halftone(x, y, w, h, fx, fy, col, step, r) {
+  const cx = x + w * fx, cy = y + h * fy, R = Math.max(...[[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, b]) => Math.hypot(a - cx, b - cy))) * .7;
+  ctx.fillStyle = col;
+  for (let yy = y + step / 2; yy < y + h; yy += step) for (let xx = x + step / 2; xx < x + w; xx += step) {
+    const a = 1 - Math.hypot(xx - cx, yy - cy) / R; if (a <= 0) continue;
+    ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(xx, yy, r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function rich(s, x, y, col, baseW, maxW, px, dry) {
+  // **bold** segments, wraps by character, returns lines used
+  const parts = []; s.split(/(\*\*[^*]+\*\*)/).forEach((p) => { if (!p) return; const b = /^\*\*.+\*\*$/.test(p); parts.push([b ? p.slice(2, -2) : p, b]); });
+  let cx = x, line = 0;
+  for (const [t, b] of parts) for (const ch of t) {
+    font(b ? 700 : baseW, px, SANS); const w = ctx.measureText(ch).width;
+    if (cx + w > x + maxW && ch !== ' ') { line++; cx = x; }
+    if (!dry) txt(ch, cx, y + line * px * 1.5, col); cx += w;
+  }
+  return line + 1;
+}
+function glow(fn, col) { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 10; fn(); ctx.shadowBlur = 4; fn(); ctx.restore(); fn(); }
+// one picker can paint several parts at once
+const PARTS = [
+  ['바탕', [
+    ['outer', '바깥 배경', ['outer']],
+    ['ticket', '티켓 바탕', ['ticket', 'glow', 'tagText'], '글자 뒤 번짐, MAIN 태그 글자도 같이'],
+    ['shadow', '티켓 그림자', ['shadow']]]],
+  ['글씨', [
+    ['big', '큰 글씨', ['name', 'secEn'], '닉네임, CONSUME·NG·NOTI·GENRE'],
+    ['body', '본문 글씨', ['intro', 'consumeVal', 'ngText', 'notiText', 'notice1', 'genreName'], '한 줄 소개, 각 칸의 내용, 캐릭터 이름'],
+    ['label', '작은 라벨', ['microTop', 'nameLabel', 'secKo', 'consumeKey', 'genreSrc'], '맨 위 글씨, NAME, 한글 제목, TYPE 등, 출처'],
+    ['num', '숫자·기호', ['secNum', 'genreNum', 'handle', 'ngMark', 'notiDot', 'noticeMark', 'star2', 'orbit'], '01·02·03, 아이디, ×·•·※, 작은 별, 궤도'],
+    ['em', '강조 글씨', ['ngSub', 'notiHl', 'notice2'], 'NG 설명, 공지 강조 줄, 안내 둘째 줄']]],
+  ['선', [
+    ['headrule', '굵은 선', ['headrule'], '섹션 제목 밑줄'],
+    ['thin', '가는 선', ['rule', 'frame', 'cross'], '줄 구분선, 안쪽 테두리, 모서리 +']]],
+  ['장식', [
+    ['bigword', '배경 MAIN 글자', ['bigword']],
+    ['dots', '하프톤·지구본', ['halftone', 'globe']],
+    ['dark', '진한 장식', ['star', 'tag', 'barcode'], '큰 별, MAIN 태그, 위쪽 바코드'],
+    ['chips', '컬러칩 5칸', ['chip1', 'chip2', 'chip3', 'chip4', 'chip5'], null, true]]],
+  ['떼어내는 칸', [
+    ['stub', '칸 바탕', ['stub']],
+    ['stubText', '칸 글씨·무늬', ['stubNo', 'stubTitle', 'stubInfo', 'stubDots', 'perf', 'barBox'], 'No., MAIN TWEET, 점무늬, 바코드 바탕'],
+    ['admit', 'ADMIT ONE', ['admit']],
+    ['stubBar', '바코드 막대', ['stubBar']]]]
+];
+const parts = () => S.colors;
+function head(x, y, w, num, en, ko, P) {
+  ctx.textBaseline = 'alphabetic'; let cx = x; const base = y + 34;
+  if (num) { font(400, 34, ANTON); txt(num, cx, base, P.secNum); cx += ctx.measureText(num).width + 8; }
+  font(400, 20, ANTON, .02); txt(en, cx, base, P.secEn); cx += ctx.measureText(en).width + 8;
+  font(700, 12, SANS); txt(ko, cx, base, P.secKo);
+  hline(x, x + w, y + 41, P.headrule);
+  return y + 42;
+}
+let grain = null;
+function makeGrain() { const g = document.createElement('canvas'); g.width = 512; g.height = 512; const c = g.getContext('2d'); const d = c.createImageData(512, 512); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } c.putImageData(d, 0, 0); return g; }
+
+let SHOWSEL = false;
+function render(target, sel) { ctx = target.getContext('2d'); K = target.width / 1500; SHOWSEL = !!sel; return paint(); }
+// main preview: size the canvas in whole device pixels so the browser shows the bitmap 1:1
+// (no resampling blur or light fringe at the edges)
+function snapPreview() {
+  const dpr = window.devicePixelRatio || 1, box = cv.parentElement, cs = getComputedStyle(box), prev = cv.closest('.prev');
+  const frame = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+  let availW = prev.clientWidth - frame, availH = Infinity;
+  // PC: the preview takes the height left in the column, so the right side never needs scrolling
+  if (matchMedia('(min-width: 861px)').matches) {
+    const ps = getComputedStyle(prev); let used = parseFloat(ps.paddingTop) + parseFloat(ps.paddingBottom) + frame;
+    for (const el of prev.children) {
+      if (el === box || el.id === 'fallback' || el.tagName === 'DIALOG') continue;
+      const es = getComputedStyle(el); used += el.offsetHeight + parseFloat(es.marginTop) + parseFloat(es.marginBottom);
+    }
+    availH = Math.max(160, prev.clientHeight - used) * 3;
+  }
+  const w = Math.max(300, Math.floor(Math.min(availW, availH) * dpr / 3) * 3), h = w / 3;
+  cv.style.width = w / dpr + 'px'; cv.style.height = h / dpr + 'px';
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+function fit(c, max) { const want = Math.round(c.clientWidth * (window.devicePixelRatio || 1)) * (c.id === 'zcv' ? 1.5 : 1); const w = Math.min(max || 3000, Math.max(c.id === 'zcv' ? 3000 : 300, Math.round(want))); if (c.width !== w) { c.width = w; c.height = Math.round(w / 3); } }
+function draw() {
+  snapPreview(); const { over, notiOver, P } = render(cv, true);
+  const msgs = [];
+  if (notiOver) msgs.push(S.noticeOn ? '※ 공지 넘침 — 안내 칸을 끄거나 줄 수·문장 길이를 줄여 주세요.' : '※ 공지 넘침 — 줄 수·문장 길이를 줄여 주세요.');
+  if (over) msgs.push('※ 내용 넘침 — 줄 수·문장 길이를 줄여 주세요.');
+  const m = $('msg'); m.textContent = msgs.join('  '); m.className = msgs.length ? 'warn' : '';
+  syncParts(P);
+}
+function paint() {
+  const P = parts(); let over = false, notiOver = false;
+  ctx.setTransform(K, 0, 0, K, 0, 0); ctx.clearRect(0, 0, 1500, 500); ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = P.outer; ctx.fillRect(0, 0, 1500, 500);
+  const TX = 20, TY = 18, TW = 1460, TH = 456;
+  // ticket silhouette = rounded rect with the four punched notches; the shadow follows the same shape
+  const NOTCH = [[1320, 16], [1320, 474], [20, 246], [1480, 246]];
+  const silhouette = (dy) => { rrect(TX, TY + dy, TW, TH, 16); for (const [cx, cy] of NOTCH) { ctx.moveTo(cx + 18, cy + dy); ctx.arc(cx, cy + dy, 18, 0, Math.PI * 2); } };
+  // shadow: the ticket shape dropped 7px. The bottom notch shows a crescent of shadow under its rim;
+  // the top and side notches stay clean holes.
+  // inset 1px at the sides and widen the clean holes by 1px, so the shadow never sits right under a cut edge
+  // (otherwise the edge's anti-aliasing mixes in the shadow colour and shows as a thin line)
+  ctx.save(); rrect(TX + 1, TY + 7, TW - 2, TH, 16); ctx.clip(); ctx.fillStyle = P.shadow;
+  ctx.beginPath(); ctx.rect(0, 0, 1500, 500); for (const [cx, cy] of NOTCH) { const low = cy > 400, d = low ? 7 : 0, r = low ? 18 : 19.5; ctx.moveTo(cx + r, cy + d); ctx.arc(cx, cy + d, r, 0, Math.PI * 2); } ctx.fill('evenodd');
+  ctx.restore();
+  // draw the ticket on its own layer, then cut it out once (rounded rect, minus the notches)
+  const main = ctx, layer = document.createElement('canvas'); layer.width = main.canvas.width; layer.height = main.canvas.height;
+  ctx = layer.getContext('2d'); ctx.setTransform(K, 0, 0, K, 0, 0); ctx.textBaseline = 'alphabetic'; ctx.save(); ctx.fillStyle = P.ticket; ctx.fillRect(TX, TY, TW, TH);
+  ctx.translate(TX, TY);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 1300, TH); ctx.clip();
+  font(400, 200, ANTON); ctx.textBaseline = 'top'; txt('MAIN', 1316, -18, P.bigword, 'right'); ctx.textBaseline = 'alphabetic';
+  halftone(0, 230, 380, 230, 0, 1, P.halftone, 8, 1.4); halftone(920, 0, 380, 200, 1, 0, P.halftone, 8, 1.4); halftone(640, 300, 300, 160, .5, 1, P.halftone, 8, 1.4);
+  ctx.save(); ctx.translate(116, 226); ctx.scale(220 / 640, 220 / 640); ctx.strokeStyle = P.globe; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(320, 320, 300, 0, 7); ctx.stroke();
+  for (const [rx, ry] of [[300, 96], [300, 200], [96, 300], [200, 300]]) { ctx.beginPath(); ctx.ellipse(320, 320, rx, ry, 0, 0, 7); ctx.stroke(); }
+  ctx.strokeStyle = P.orbit; ctx.lineWidth = 3; ctx.setLineDash([3, 9]); ctx.beginPath(); ctx.ellipse(320, 320, 318, 62, -18 * Math.PI / 180, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+  ctx.strokeStyle = P.frame; ctx.lineWidth = 1; ctx.strokeRect(16.5, 16.5, 1267, 423);
+  for (const [cx, cy] of [[16.5, 16.5], [1283.5, 16.5], [16.5, 439.5], [1283.5, 439.5]]) { ctx.fillStyle = P.cross; ctx.fillRect(cx - 7, cy - .75, 14, 1.5); ctx.fillRect(cx - .75, cy - 7, 1.5, 14); }
+  font(600, 11, MONO, .18); ctx.textBaseline = 'top'; txt(`MAIN TWEET — No. ${S.no} · ${S.date}`, 36, 30, P.microTop); ctx.textBaseline = 'alphabetic';
+  let rx = 1264; for (let i = 4; i >= 0; i--) { rx -= 11; ctx.fillStyle = P['chip' + (i + 1)]; ctx.fillRect(rx, 30, 11, 11); if (i === 4) { ctx.strokeStyle = P.rule; ctx.strokeRect(rx + .5, 30.5, 10, 10); } rx -= 3; }
+  rx -= 9; for (const w of [1, 3, 1, 2, 4, 1, 1, 3, 1, 2]) { rx -= w; ctx.fillStyle = P.barcode; ctx.fillRect(rx, 30, w, 11); rx -= 2; }
+  star(280, 50, 44, P.star, true); star(318, 98, 22, P.star2);
+  glow(() => {
+    ctx.textBaseline = 'top';
+    font(600, 10, MONO, .16); txt('NAME', 36, 64, P.nameLabel);
+    font(900, 50, SANS, -.03); txt(S.name, 36, 76, P.name);
+    font(600, 14, MONO, .1); txt(S.handle, 36, 140, P.handle);
+    font(700, 17, SERIF); txt(S.intro, 36, 180, P.intro);
+    ctx.textBaseline = 'alphabetic';
+  }, P.glow);
+  hline(36, 326, 168, P.rule);
+  ctx.save(); ctx.translate(36, 222); ctx.rotate(-4 * Math.PI / 180); font(600, 10, MONO, .22); const tg = `● MAIN — ${S.no}`; const tw = ctx.measureText(tg).width + 22; ctx.fillStyle = P.tag; ctx.fillRect(0, 0, tw, 22); ctx.textBaseline = 'middle'; txt(tg, 11, 11.5, P.tagText); ctx.textBaseline = 'alphabetic'; ctx.restore();
+  let y = head(352, 56, 268, '01', 'CONSUME', '소비 성향', P);
+  for (const [a] of CONSUME) { const b = consumeVal(a); font(600, 10, MONO, .12); txt(a, 352, y + 19, P.consumeKey); let fs = 14; font(400, fs, SANS); while (fs > 10 && ctx.measureText(b).width > 188) { fs -= .5; font(400, fs, SANS); } if (ctx.measureText(b).width > 188) over = true; txt(b, 432, y + 20, P.consumeVal); y += 30; hline(352, 620, y - 1, P.rule); }
+  const ngTop = y + 10; y = head(352, ngTop, 268, '02', 'NG', '지뢰', P); const ngLine = ngTop + 41;
+  const ngItems = []; for (const l of S.ng.split('\n')) { const v = l.trim(); if (!v) continue; if (/^[>↳]/.test(v) && ngItems.length) ngItems[ngItems.length - 1][1] = '↳ ' + v.replace(/^[>↳]\s*/, ''); else ngItems.push([v, '']); }
+  for (const [a, sub] of ngItems) { font(600, 13, MONO); txt('×', 352, y + 19, P.ngMark); font(400, 14, SANS); txt(a, 370, y + 19, P.ngText); y += 27; if (sub) { font(400, 11, SANS); txt(sub, 370, y + 9, P.ngSub); y += 16; } hline(352, 620, y - 1, P.rule); }
+  if (y > 440) over = true;
+  glow(() => {
+    notiOver = false; const notiLimit = S.noticeOn ? ngLine - 6 : 440;
+    let ny = 56; font(400, 20, ANTON, .02); txt('NOTI', 648, ny + 34, P.secEn); const nw = ctx.measureText('NOTI').width; font(700, 12, SANS); txt('공지', 656 + nw, ny + 34, P.secKo);
+    ny += 50;
+    for (let line of S.noti.split('\n')) { if (!line.trim()) continue; const hl = line.startsWith('!'); if (hl) line = line.slice(1);
+      // stop before a line would run into the notice box (or off the ticket): never draw past the limit
+      const n = rich(line, 660, ny + 16, '', hl ? 700 : 400, 256, 14, true);
+      if (ny + n * 21 > notiLimit) { notiOver = true; break; }
+      ctx.fillStyle = P.notiDot; ctx.beginPath(); ctx.arc(650, ny + 12, 2, 0, 7); ctx.fill();
+      rich(line, 660, ny + 16, hl ? P.notiHl : P.notiText, hl ? 700 : 400, 256, 14); ny += n * 21 + 2; }
+    if (S.noticeOn) { font(600, 11, MONO); txt('※', 648, ngLine + 22, P.noticeMark); font(700, 13, SANS); txt(S.notice1, 666, ngLine + 22, P.notice1); font(500, 13, SANS); txt(S.notice2, 666, ngLine + 41, P.notice2); }
+  }, P.glow);
+  hline(648, 916, 97, P.headrule);
+  if (S.noticeOn) hline(648, 916, ngLine, P.headrule);
+  y = head(944, 56, 320, '03', 'GENRE', '드림 · 파고 있는 캐릭터', P);
+  const gh = (src) => Math.max(30, String(src).split('\n').length * 16.5 + 13);
+  glow(() => {
+    let gy = y;
+    S.genre.forEach(([n, src], i) => {
+      const lines = String(src).split('\n'); const h = gh(src); const mid = gy + h / 2;
+      font(600, 10, MONO); txt(String(i + 1).padStart(2, '0'), 944, mid + 4, P.genreNum);
+      font(900, 14, SANS); txt(n, 966, mid + 5, P.genreName);
+      font(400, 11, SANS); lines.forEach((l, j) => txt(l, 1264, mid + 4 + (j - (lines.length - 1) / 2) * 16.5, P.genreSrc, 'right'));
+      gy += h;
+    });
+  }, P.glow);
+  let gy = y; S.genre.forEach(([, src]) => { gy += gh(src); hline(944, 1264, gy - 1, P.rule); });
+  if (gy > 440) over = true;
+  ctx.restore();
+  ctx.fillStyle = P.stub; ctx.fillRect(1300, 0, 160, TH);
+  ctx.save(); ctx.globalAlpha = .18; ctx.fillStyle = P.stubDots; for (let yy = 4; yy < TH; yy += 8) for (let xx = 1304; xx < 1460; xx += 8) { ctx.beginPath(); ctx.arc(xx, yy, 1.2, 0, 7); ctx.fill(); } ctx.restore();
+  font(600, 10, MONO, .22); txt('ADMIT ONE', 1380, 41, P.admit, 'center');
+  font(400, 30, ANTON); txt('No.' + S.no, 1380, 78, P.stubNo, 'center');
+  ctx.save(); ctx.translate(1380, 212); ctx.rotate(Math.PI / 2); font(400, 50, ANTON, .02); ctx.textBaseline = 'middle'; txt('MAIN TWEET', 0, 2, P.stubTitle, 'center'); ctx.restore(); ctx.textBaseline = 'alphabetic';
+  font(600, 9, MONO, .1);
+  [['DATE', S.date.replace(/\s/g, '')], ['ID', S.handle]].forEach(([a, b], i) => { const ly = 344 + i * 21; ctx.save(); ctx.globalAlpha = .5; hline(1322, 1438, ly, P.stubInfo); ctx.restore(); txt(a, 1322, ly + 14, P.stubInfo); txt(b, 1438, ly + 14, P.stubInfo, 'right'); });
+  ctx.fillStyle = P.barBox; ctx.fillRect(1322, 400, 116, 30);
+  let bx = 1330; const bars = [2, 1, 3, 1, 1, 4, 2, 1, 3, 1, 2, 1, 4, 1, 2, 3, 1, 2]; const gap = (100 - bars.reduce((a, b) => a + b, 0)) / (bars.length - 1);
+  for (const w of bars) { ctx.fillStyle = P.stubBar; ctx.fillRect(bx, 406, w, 18); bx += w + gap; }
+  ctx.fillStyle = P.perf; for (let yy = 23; yy < 434; yy += 6) { ctx.beginPath(); ctx.arc(1300.5, yy, 1.4, 0, 7); ctx.fill(); }
+  if (!grain) grain = makeGrain();
+  ctx.save(); ctx.globalAlpha = .06; ctx.globalCompositeOperation = 'multiply'; ctx.setTransform(1, 0, 0, 1, TX * K, TY * K); ctx.fillStyle = ctx.createPattern(grain, 'repeat'); ctx.fillRect(0, 0, TW * K, TH * K); ctx.restore();
+  ctx.restore();
+  ctx.setTransform(K, 0, 0, K, 0, 0); ctx.globalCompositeOperation = 'destination-in'; rrect(TX, TY, TW, TH, 16); ctx.fill();
+  ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); for (const [cx, cy] of NOTCH) { ctx.moveTo(cx + 18, cy); ctx.arc(cx, cy, 18, 0, Math.PI * 2); } ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+  ctx = main; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layer, 0, 0); ctx.setTransform(K, 0, 0, K, 0, 0);
+  drawStickers();
+  // template credit: bottom-right corner, outside the ticket, in whichever ink reads on the outer colour
+  { const c = [P.name, P.ticket, '#000000', '#FFFFFF'].sort((a, b) => contrast(b, P.outer) - contrast(a, P.outer))[0];
+    ctx.textBaseline = 'alphabetic'; font(600, 10, MONO, .14); ctx.globalAlpha = .85; txt('TEMPLATE BY @a1ette', 1484, 494, c, 'right'); ctx.globalAlpha = 1; }
+  return { over, notiOver, P };
+}
+
+/* per-part colour list */
+function renderParts() {
+  $('parts').innerHTML = PARTS.map(([g, list]) => `<div class="pgroup"><h3>${g}</h3><div class="parts">` +
+    list.map(([id, l, keys, note, each]) => each
+      ? `<div class="pc chips" role="group" aria-label="${l}">` + keys.map((k, i) => `<input type="color" id="pc-${k}" data-keys="${k}" aria-label="${l} ${i + 1}">`).join('') + `<span>${l}</span></div>`
+      : `<label class="pc"><input type="color" id="pc-${id}" data-keys="${keys.join(',')}"><span>${l}${note ? `<small>${note}</small>` : ''}</span></label>`).join('') + '</div></div>').join('');
+}
+function syncParts(P) {
+  for (const i of document.querySelectorAll('#parts input[data-keys]')) if (document.activeElement !== i) i.value = P[i.dataset.keys.split(',')[0]];
+}
+
+let raf = 0;
+function changed() { store(); cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); $('fallback').innerHTML = ''; }
+
+/* ---------- save ---------- */
+let dl = null;
+$('save').addEventListener('click', async () => {
+  const out = document.createElement('canvas'); out.width = 3000; out.height = 1000; render(out);
+  const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
+  const fname = `ticket-maint-${(S.handle || 'banner').replace(/[^\w-]/g, '') || 'banner'}.png`;
+  if (dl) { try { await dl.save({ filename: fname, data: blob }); $('msg').textContent = '※ PNG 저장 완료'; $('msg').className = ''; return; } catch (e) { /* fall through */ } }
+  const url = URL.createObjectURL(blob);
+  if (!window.claude) { const a = document.createElement('a'); a.href = url; a.download = fname; document.body.append(a); a.click(); a.remove(); $('msg').textContent = '※ PNG 저장 완료'; $('msg').className = ''; return; }
+  $('fallback').innerHTML = `<p id="fbtxt"></p><img alt="저장용 티켓 이미지" src="${url}">`;
+  $('fbtxt').textContent = '※ 아래 이미지를 길게 누르거나 오른쪽 클릭해 저장';
+});
+
+$('exportJson').addEventListener('click', async () => {
+  const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+  const fname = `ticket-maint-${(S.handle || 'work').replace(/[^\w-]/g, '') || 'work'}.json`;
+  if (dl) { try { await dl.save({ filename: fname, data: blob }); $('msg').textContent = '※ 작업 파일 저장 완료'; $('msg').className = ''; return; } catch (e) {} }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.append(a); a.click(); a.remove();
+});
+$('importJson').addEventListener('click', () => $('jsonFile').click());
+$('jsonFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || typeof d !== 'object' || !d.consume || Array.isArray(d.consume)) throw 0;
+    const base = JSON.parse(JSON.stringify(DEF)); S = Object.assign(base, d); S.stickers = cleanStk(S.stickers); selStk = -1; renderStk();
+    const c = presetColors('blue'); S.colors = Object.assign(c, d.colors || {});
+    for (const k of Object.keys(DEF.consume)) { if (!Array.isArray(S.consume[k])) S.consume[k] = []; }
+    fill(); changed(); $('msg').textContent = '※ 작업 파일 불러오기 완료'; $('msg').className = '';
+  } catch (err) { $('msg').textContent = '※ 이 편집기의 작업 파일(.json)만 불러올 수 있습니다.'; $('msg').className = 'warn'; }
+});
+
+if ('ResizeObserver' in window) new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }).observe(cv.parentElement);
+if ('ResizeObserver' in window) { const ro2 = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }); ro2.observe(cv.closest('.prev')); }
+
+$('duoSwap').addEventListener('click', () => { const a = $('duoA').value; $('duoA').value = $('duoB').value; $('duoB').value = a; });
+$('duoGo').addEventListener('click', () => { S.colors = duoColors($('duoA').value, $('duoB').value); S.duo = [$('duoA').value, $('duoB').value]; S.preset = ''; markPreset(); changed(); });
+if (S.duo) { $('duoA').value = S.duo[0]; $('duoB').value = S.duo[1]; }
+/* ---------- stickers ---------- */
+const IMG = new Map();
+function stkImg(src) {
+  let im = IMG.get(src);
+  if (!im) { im = new Image(); im.onload = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); }; im.src = src; IMG.set(src, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+const stkH = (st, im) => st.w * (im.naturalHeight / im.naturalWidth);
+let selStk = -1;
+function drawStickers() {
+  S.stickers.forEach((st, i) => {
+    const im = stkImg(st.src); if (!im) return;
+    const h = stkH(st, im);
+    ctx.save(); ctx.translate(st.x, st.y); ctx.rotate(st.r * Math.PI / 180); ctx.drawImage(im, -st.w / 2, -h / 2, st.w, h);
+    if (SHOWSEL && i === selStk) { ctx.strokeStyle = '#2638E8'; ctx.lineWidth = 1.5 / (K / 1); ctx.setLineDash([6, 4]); ctx.strokeRect(-st.w / 2 - 4, -h / 2 - 4, st.w + 8, h + 8); ctx.setLineDash([]); }
+    ctx.restore();
+  });
+}
+function hitStk(x, y) {
+  for (let i = S.stickers.length - 1; i >= 0; i--) {
+    const st = S.stickers[i], im = stkImg(st.src); if (!im) continue;
+    const a = -st.r * Math.PI / 180, dx = x - st.x, dy = y - st.y;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+    if (Math.abs(lx) <= st.w / 2 && Math.abs(ly) <= stkH(st, im) / 2) return i;
+  }
+  return -1;
+}
+function renderStk() {
+  cv.classList.toggle('has-stk', S.stickers.length > 0);
+  $('stkList').innerHTML = S.stickers.map((st, i) => `<li class="si${i === selStk ? ' on' : ''}" data-si="${i}">
+    <span class="idx">${String(i + 1).padStart(2, '0')}</span><img class="th" src="${st.src}" alt="스티커 ${i + 1}" data-pick="${i}">
+    <div class="ctl"><label for="sw${i}">크기</label><input type="range" id="sw${i}" min="20" max="1500" step="5" value="${Math.round(st.w)}" data-sw="${i}">
+    <label for="sr${i}">회전</label><input type="range" id="sr${i}" min="-180" max="180" step="1" value="${Math.round(st.r)}" data-sr="${i}"></div>
+    <div class="ops"><button type="button" class="tb" data-up="${i}" aria-label="${i + 1}번 앞으로" title="앞으로">↑</button><button type="button" class="tb" data-down="${i}" aria-label="${i + 1}번 뒤로" title="뒤로">↓</button><button type="button" class="tb del" data-rm="${i}" aria-label="${i + 1}번 삭제" title="삭제">×</button></div></li>`).join('');
+}
+function selectStk(i) { selStk = i; for (const li of document.querySelectorAll('.si')) li.classList.toggle('on', +li.dataset.si === i); draw(); }
+$('stkFile').addEventListener('change', async (e) => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) {
+    const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+    const im = await new Promise((r) => { const x = new Image(); x.onload = () => r(x); x.onerror = () => r(null); x.src = url; });
+    if (!im) continue;
+    // shrink big pictures so the saved state stays small
+    const sc = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * sc); c.height = Math.round(im.naturalHeight * sc);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const src = c.toDataURL('image/png');
+    const w = Math.min(260, 260 * (im.naturalWidth / im.naturalHeight));
+    S.stickers.push({ src, x: 750 + S.stickers.length * 24, y: 250, w: Math.max(40, w), r: 0 });
+  }
+  selStk = S.stickers.length - 1; renderStk(); changed();
+  if (storeFull) { $('msg').textContent = '※ 스티커가 커서 이 브라우저에 다 저장되지 않아요. 작업 파일로 백업해 두세요.'; $('msg').className = 'warn'; }
+});
+$('stkList').addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.sw) { S.stickers[+t.dataset.sw].w = +t.value; selStk = +t.dataset.sw; }
+  else if (t.dataset.sr) { S.stickers[+t.dataset.sr].r = +t.value; selStk = +t.dataset.sr; }
+  else return;
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
+});
+$('stkList').addEventListener('change', () => store());
+$('stkList').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-pick],[data-up],[data-down],[data-rm]'); if (!t) return;
+  const a = S.stickers;
+  if (t.dataset.pick) { selectStk(+t.dataset.pick); return; }
+  if (t.dataset.rm) { a.splice(+t.dataset.rm, 1); selStk = -1; }
+  else if (t.dataset.up) { const i = +t.dataset.up; if (i < a.length - 1) { [a[i], a[i + 1]] = [a[i + 1], a[i]]; selStk = i + 1; } }
+  else if (t.dataset.down) { const i = +t.dataset.down; if (i > 0) { [a[i], a[i - 1]] = [a[i - 1], a[i]]; selStk = i - 1; } }
+  renderStk(); changed();
+});
+// drag on the preview
+let drag = null;
+const toTicket = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 1500, (e.clientY - r.top) / r.height * 500]; };
+cv.addEventListener('pointerdown', (e) => {
+  if (!S.stickers.length) return;
+  const [x, y] = toTicket(e), i = hitStk(x, y);
+  if (i < 0) { if (selStk !== -1) selectStk(-1); return; }
+  e.preventDefault(); cv.setPointerCapture(e.pointerId); cv.classList.add('dragging');
+  drag = { i, ox: x - S.stickers[i].x, oy: y - S.stickers[i].y };
+  if (selStk !== i) { selStk = i; renderStk(); }
+  draw();
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const [x, y] = toTicket(e), st = S.stickers[drag.i];
+  st.x = Math.max(0, Math.min(1500, x - drag.ox)); st.y = Math.max(0, Math.min(500, y - drag.oy));
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
+});
+const endDrag = () => { if (!drag) return; drag = null; cv.classList.remove('dragging'); store(); };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+/* ---------- fold the editing column ---------- */
+const FOLDSIDE = 'ticket-maint-side';
+function setSide(folded) {
+  document.querySelector('.app').classList.toggle('folded', folded);
+  $('foldSide').textContent = folded ? '▶ 편집 칸 펼치기' : '◀ 편집 칸 접기'; $('foldSide').setAttribute('aria-pressed', String(folded));
+  try { localStorage.setItem(FOLDSIDE, folded ? '1' : ''); } catch (e) {}
+}
+// FLIP: the preview glides to its new size, the editing column slides out / in
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.querySelector('.guide summary').addEventListener('click', (e) => {
+  const g = e.currentTarget.parentElement; if (!g.open || calm()) return;
+  e.preventDefault();
+  const inner = [...g.children].filter((x) => x.tagName !== 'SUMMARY');
+  const anim = inner.map((x) => x.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 160, easing: 'ease-in-out', fill: 'forwards' }));
+  anim[anim.length - 1].onfinish = () => { g.open = false; anim.forEach((a) => a.cancel()); };
+});
+$('foldSide').addEventListener('click', () => {
+  const app = document.querySelector('.app'), side = document.querySelector('.side'), box = document.querySelector('.proof');
+  const folding = !app.classList.contains('folded');
+  if (calm()) { setSide(folding); return; }
+  const go = () => {
+    const a = box.getBoundingClientRect();
+    setSide(folding);
+    const b = box.getBoundingClientRect();
+    box.style.transformOrigin = '0 0';
+    box.style.transform = `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`;
+    box.getBoundingClientRect();
+    box.style.transition = 'transform 360ms cubic-bezier(0.77, 0, 0.175, 1)'; box.style.transform = '';
+    box.addEventListener('transitionend', () => { box.style.transition = ''; box.style.transformOrigin = ''; }, { once: true });
+    if (!folding) side.animate([{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', delay: 120, fill: 'backwards' });
+  };
+  if (folding) side.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-24px)' }], { duration: 180, easing: 'ease-in-out' }).onfinish = go;
+  else go();
+});
+try { setSide(localStorage.getItem(FOLDSIDE) === '1'); } catch (e) {}
+
+renderStk();
+renderPresets();
+renderParts();
+// panels fold open/closed from their headings
+const FOLD = 'ticket-maint-fold';
+let shut = {}; try { shut = JSON.parse(localStorage.getItem(FOLD)) || {}; } catch (e) {}
+document.querySelectorAll('#f fieldset').forEach((fs, i) => {
+  fs.style.setProperty('--i', i + 1);
+  const lg = fs.querySelector('legend'), body = document.createElement('div');
+  body.className = 'fbody'; body.id = 'fb' + i;
+  while (lg.nextSibling) body.append(lg.nextSibling);
+  fs.append(body);
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'fold'; btn.setAttribute('aria-controls', body.id);
+  while (lg.firstChild) btn.append(lg.firstChild);
+  lg.append(btn);
+  const set = (open) => { btn.setAttribute('aria-expanded', String(open)); body.hidden = !open; fs.classList.toggle('shut', !open); };
+  set(!shut[i]);
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation(); const open = btn.getAttribute('aria-expanded') !== 'true';
+    shut[i] = !open; try { localStorage.setItem(FOLD, JSON.stringify(shut)); } catch (err) {}
+    if (open || calm()) { set(open); return; }
+    // closing: the content folds up (height + fade), then hides
+    btn.setAttribute('aria-expanded', 'false');
+    const h = body.offsetHeight; body.style.overflow = 'hidden';
+    body.animate([{ height: h + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+      .onfinish = () => { body.style.overflow = ''; set(false); };
+  });
+});
+fill();
+const fams = ['400 20px Anton', '400 14px "Noto Sans KR"', '700 14px "Noto Sans KR"', '900 14px "Noto Sans KR"', '500 14px "Noto Sans KR"', '700 14px "Noto Serif KR"', '600 11px "IBM Plex Mono"'];
+draw();
+Promise.all(fams.map((f) => document.fonts.load(f, '가나다ABC'))).then(() => document.fonts.ready).then(draw).catch(draw);
+setTimeout(draw, 1500);
+if (window.claude && claude.use) claude.use('downloads').then((d) => { dl = d; }).catch(() => {});
+}
+</script>
+<svg class="globe" viewBox="0 0 640 640" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="320" cy="320" r="300"/><ellipse cx="320" cy="320" rx="300" ry="96"/><ellipse cx="320" cy="320" rx="300" ry="200"/><ellipse cx="320" cy="320" rx="96" ry="300"/><ellipse cx="320" cy="320" rx="200" ry="300"/></g><ellipse cx="320" cy="320" rx="318" ry="62" transform="rotate(-18 320 320)" fill="none" stroke="var(--acc)" stroke-width="3" stroke-dasharray="3 9"/></svg>
+</body>
+</html>
